@@ -63,6 +63,10 @@ def _region_for(telemetry: TelemetryIn) -> str:
     return picked
 
 
+# Cloud Run's Google frontend reserves /healthz and returns 404 before the
+# request reaches the container. /health is the public probe; /healthz stays
+# for local, Docker, and Kubernetes checks. Both routes call this function.
+@app.get("/health")
 @app.get("/healthz")
 def healthz() -> Dict[str, object]:
     return {
