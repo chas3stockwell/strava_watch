@@ -101,3 +101,27 @@ def test_api_rejects_unknown_fields():
     bad = packet().model_dump(mode="json")
     bad["surprise"] = 1
     assert client.post("/v1/telemetry", json=bad).status_code == 422
+
+
+def test_health_and_healthz_share_handler_and_payload():
+    client = TestClient(api.app)
+    health = client.get("/health")
+    healthz = client.get("/healthz")
+    assert health.status_code == 200
+    assert healthz.status_code == 200
+    assert health.json() == healthz.json()
+    body = health.json()
+    assert body["ok"] is True
+    assert set(body) == {"ok", "region", "healthy_regions", "cache", "model"}
+    assert isinstance(body["healthy_regions"], list)
+    assert body["region"]
+    assert body["cache"]
+    assert body["model"]
+
+    by_path = {
+        route.path: route.endpoint
+        for route in api.app.routes
+        if getattr(route, "path", None) in {"/health", "/healthz"}
+    }
+    assert set(by_path) == {"/health", "/healthz"}
+    assert by_path["/health"] is by_path["/healthz"] is api.healthz

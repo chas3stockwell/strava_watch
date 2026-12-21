@@ -2,6 +2,14 @@ name: GCP deploy
 
 on:
   workflow_dispatch:
+    inputs:
+      deploy_mode:
+        description: cloud-run-lite (~$0/mo idle) or full-terraform (multi-region, ~$170/mo)
+        type: choice
+        default: cloud-run-lite
+        options:
+          - cloud-run-lite
+          - full-terraform
   push:
     branches: [main]
 
@@ -11,6 +19,9 @@ permissions:
 
 jobs:
   deploy:
+    # Skip cleanly until Workload Identity repository variables exist.
+    # Pushes to main always take the cloud-run-lite path. terraform apply
+    # runs only for a manual workflow_dispatch that selects full-terraform.
     if: vars.GCP_PROJECT_ID != '' && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_SERVICE_ACCOUNT != ''
     runs-on: ubuntu-latest
     steps:
@@ -24,6 +35,7 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
 
       - uses: hashicorp/setup-terraform@v3
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy_mode == 'full-terraform'
 
       - name: Build and push image
         env:
@@ -37,7 +49,30 @@ jobs:
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
+      - name: Deploy Cloud Run (cloud-run-lite)
+        if: github.event_name == 'push' || inputs.deploy_mode == 'cloud-run-lite'
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          REGION: ${{ vars.GCP_AR_REGION || 'us-east1' }}
+        run: |
+          SERVICE_URL=$(gcloud run deploy strava-watch-us-east1 \
+            --project "$PROJECT" \
+            --region "$REGION" \
+            --image "$IMAGE" \
+            --allow-unauthenticated \
+            --min-instances=0 \
+            --max-instances=5 \
+            --cpu=1 \
+            --memory=512Mi \
+            --port=8080 \
+            --set-env-vars=REGION=us-east-1,PACE_MODEL_PATH=/app/models/pace_decay.onnx,LOG_LEVEL=INFO \
+            --format='value(status.url)' \
+            --quiet)
+          echo "SERVICE_URL=${SERVICE_URL}" >> "$GITHUB_ENV"
+          curl -fsS "${SERVICE_URL}/health"
+
       - name: Terraform apply
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy_mode == 'full-terraform'
         working-directory: infra/gcp
         env:
           TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
