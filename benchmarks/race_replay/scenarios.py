@@ -1,7 +1,7 @@
 """Race replay stress scenarios from the benchmark plan (spec section 7).
 
-Each scenario is a parameter set. The runner that drives load against the API
-is not written yet; these constants define what it must simulate.
+Each scenario is a parameter set. `python -m benchmarks.race_replay` drives
+load against the API at CI, local, or full-scale marathon parameters.
 """
 
 from dataclasses import dataclass

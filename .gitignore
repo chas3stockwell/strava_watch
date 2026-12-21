@@ -3,3 +3,15 @@ __pycache__/
 *.pyc
 .env
 .pytest_cache/
+reports/
+.coverage
+htmlcov/
+dist/
+*.egg-info/
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+infra/gcp/terraform.tfvars
+.idea/
+.vscode/

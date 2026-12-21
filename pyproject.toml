@@ -1,0 +1,14 @@
+[project]
+name = "strava_watch"
+version = "0.2.0"
+description = "Marathon training tracker and live race projection service"
+requires-python = ">=3.11"
+readme = "README.md"
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.setuptools.packages.find]
+where = ["src"]

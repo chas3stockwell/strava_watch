@@ -1,0 +1,14 @@
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/python:3.12
+    volumes:
+      - ../..:/workspaces/strava_watch:cached
+    command: sleep infinity
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      PYTHONPATH: /workspaces/strava_watch/src:/workspaces/strava_watch
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine

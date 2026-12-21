@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: ONNX model checks
+        env:
+          PYTHONPATH: src:.
+        run: |
+          python -m strava_watch.train --out models/pace_decay.onnx
+          python - <<'PY'
+          import onnxruntime as ort
+          from pathlib import Path
+          path = Path("models/pace_decay.onnx")
+          assert path.exists() and path.stat().st_size > 0
+          session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+          assert session.get_inputs()[0].shape[-1] == 8
+          print("onnx ok", path, "bytes", path.stat().st_size)
+          PY
+
+      - name: Pytest
+        env:
+          PYTHONPATH: src:.
+        run: python -m pytest
+
+      - name: CI-scale race replay Scenarios A/B/C
+        env:
+          PYTHONPATH: src:.
+        run: python -m benchmarks.race_replay --scale ci --json reports/benchmark.json --html reports/index.html

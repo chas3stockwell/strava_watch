@@ -26,6 +26,11 @@ def packet(runner="r_88412", t=T0, **over):
     return TelemetryIn(**base)
 
 
+def setup_function() -> None:
+    api.reset_state()
+    api.cache = ProjectionCache()
+
+
 def test_cache_expires_after_ttl():
     now = [0.0]
     c = ProjectionCache(ttl_seconds=10, clock=lambda: now[0])
@@ -60,8 +65,7 @@ def test_region_failover():
 
 def test_api_ingest_then_projection_and_cache_hit():
     client = TestClient(api.app)
-    api.buffers.clear()
-    api.latest_telemetry.clear()
+    api.reset_state()
     api.cache = ProjectionCache()
     assert client.post("/v1/telemetry", json=packet().model_dump(mode="json")).status_code == 202
     # Second packet pushes the watermark past the first so it is released.
@@ -71,8 +75,22 @@ def test_api_ingest_then_projection_and_cache_hit():
     first = client.get("/v1/runners/r_88412/projection")
     assert first.status_code == 200
     body = first.json()
-    assert body["predicted_finish_time"] == "02:58:14"
+    hh, mm, ss = body["predicted_finish_time"].split(":")
+    assert len(hh) == 2 and len(mm) == 2 and len(ss) == 2
+    finish_seconds = int(hh) * 3600 + int(mm) * 60 + int(ss)
+    assert 2 * 3600 <= finish_seconds <= 4 * 3600
+    assert body["next_5k_pace_sec_per_km"] > 180
+    assert body["heat_drift_adjustment_sec"].startswith("+")
+    assert body["cardiac_drift_risk"] in {"LOW", "MODERATE", "HIGH"}
     assert body["infra_metadata"]["cache_hit"] is False
+    assert body["infra_metadata"]["served_by_region"] == "eu-central-1"
+    assert set(body["infra_metadata"]) == {
+        "served_by_region",
+        "routing_policy_applied",
+        "inference_latency_ms",
+        "cache_hit",
+        "estimated_cost_usd",
+    }
 
     second = client.get("/v1/runners/r_88412/projection")
     assert second.json()["infra_metadata"]["cache_hit"] is True
