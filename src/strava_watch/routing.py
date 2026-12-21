@@ -50,6 +50,14 @@ def reset_region_health() -> None:
     _healthy.update(REGIONS)
 
 
+def set_race_region_preference(race_id: str, regions: List[str]) -> None:
+    """Register nearest-first edge regions for a marathon id."""
+    unknown = [region for region in regions if region not in REGIONS]
+    if not regions or unknown:
+        raise ValueError(f"unknown region in preference for {race_id}")
+    RACE_REGION_PREFERENCE[race_id] = list(regions)
+
+
 def pick_region(race_id: str, healthy: Iterable[str]) -> Optional[str]:
     """Return the first preferred region that is healthy, or None if all are down."""
     healthy_set = set(healthy)
