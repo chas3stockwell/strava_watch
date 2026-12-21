@@ -1,5 +1,5 @@
 fastapi>=0.110
-uvicorn>=0.29
+uvicorn>=0.58.0
 pydantic>=2.6
 redis>=5.0
 onnxruntime>=1.18
