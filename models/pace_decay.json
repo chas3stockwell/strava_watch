@@ -1,0 +1,21 @@
+{
+  "seed": 42,
+  "n_samples": 8000,
+  "feature_names": [
+    "distance_km",
+    "elevation_gain_m",
+    "heart_rate_bpm",
+    "wbgt_celsius",
+    "remaining_km",
+    "progress",
+    "heat_excess_c",
+    "hr_load"
+  ],
+  "output_names": [
+    "next_5k_pace_sec_per_km",
+    "heat_drift_adjustment_sec",
+    "cardiac_risk_score"
+  ],
+  "framework": "sklearn.MLPRegressor",
+  "opset": 17
+}
