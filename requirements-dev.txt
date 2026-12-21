@@ -3,5 +3,5 @@ httpx>=0.27
 pytest>=8.0
 onnx>=1.16
 scikit-learn>=1.4
-skl2onnx>=1.16
+skl2onnx>=1.21.0
 fakeredis>=2.21
