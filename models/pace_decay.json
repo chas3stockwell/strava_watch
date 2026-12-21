@@ -1,0 +1,19 @@
+{
+  "feature_names": [
+    "distance_frac",
+    "remaining_frac",
+    "rolling_pace_norm",
+    "heart_rate_norm",
+    "wbgt_norm",
+    "elevation_norm",
+    "fatigue_prior",
+    "heat_prior"
+  ],
+  "feature_dim": 8,
+  "seed": 20260927,
+  "heat_baseline_c": 16.0,
+  "train_heat_per_c": 0.012,
+  "quantized": true,
+  "train_mae_sec_per_km": 5.2547,
+  "n_samples": 20000
+}

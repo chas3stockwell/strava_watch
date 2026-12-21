@@ -6,64 +6,86 @@ from typing import Dict, Optional
 
 from fastapi import FastAPI, HTTPException
 
-from .cache import ProjectionCache
-from .model import PaceModel, StubPaceModel
-from .schemas import InfraMetadata, ProjectionOut, TelemetryIn
+from .cache import CacheBackend, build_cache
+from .config import load_settings
+from .model import PaceModel, load_default_model
+from .schemas import ProjectionOut, TelemetryIn
+from .service import ProjectionService
 from .watermark import WatermarkBuffer
 
+settings = load_settings()
 app = FastAPI(title="strava_watch projection API")
 
-# In-process state. Replace with Redis and a durable store when deployed.
-cache = ProjectionCache()
-model: PaceModel = StubPaceModel()
-buffers: Dict[str, WatermarkBuffer] = {}
-latest_telemetry: Dict[str, TelemetryIn] = {}
-REGION = "us-east-1"
+service = ProjectionService(
+    cache=build_cache(settings),
+    model=load_default_model(settings.onnx_model_path),
+    region=settings.region,
+    settings=settings,
+)
+
+# Module-level aliases kept for tests and local debugging.
+cache: CacheBackend = service.cache
+model: PaceModel = service.model
+buffers: Dict[str, WatermarkBuffer] = service.buffers
+latest_telemetry: Dict[str, TelemetryIn] = service.latest_telemetry
+REGION = service.region
+
+
+def reset_runtime(
+    cache_backend: Optional[CacheBackend] = None,
+    pace_model: Optional[PaceModel] = None,
+) -> ProjectionService:
+    """Rebuild in-process state. Used by tests and the benchmark driver."""
+    global service, cache, model, buffers, latest_telemetry, REGION
+    service = ProjectionService(
+        cache=cache_backend or build_cache(settings),
+        model=pace_model or model,
+        region=settings.region,
+        settings=settings,
+    )
+    cache = service.cache
+    model = service.model
+    buffers = service.buffers
+    latest_telemetry = service.latest_telemetry
+    REGION = service.region
+    return service
+
+
+def _sync_aliases() -> None:
+    global cache, model, buffers, latest_telemetry
+    cache = service.cache
+    model = service.model
+    buffers = service.buffers
+    latest_telemetry = service.latest_telemetry
 
 
 @app.post("/v1/telemetry", status_code=202)
 def ingest_telemetry(packet: TelemetryIn) -> Dict[str, object]:
-    buf = buffers.setdefault(packet.runner_id, WatermarkBuffer())
-    released = buf.add(packet.event_timestamp, packet)
-    if released:
-        latest_telemetry[packet.runner_id] = released[-1]
-        cache.invalidate(packet.runner_id)
-    return {
-        "accepted": True,
-        "released": len(released),
-        "late_dropped_total": buf.late_dropped,
-    }
+    # Honour test reassignment of api.cache / api.model.
+    service.cache = cache
+    service.model = model
+    result = service.ingest(packet)
+    _sync_aliases()
+    return result
 
 
 @app.get("/v1/runners/{runner_id}/projection", response_model=ProjectionOut)
 def get_projection(runner_id: str, routing_policy: Optional[str] = None) -> ProjectionOut:
-    telemetry = latest_telemetry.get(runner_id)
-    if telemetry is None:
-        raise HTTPException(status_code=404, detail="no telemetry for runner")
-
-    cached = cache.get(runner_id)
-    if cached is not None:
-        cached.infra_metadata.cache_hit = True
-        cached.infra_metadata.inference_latency_ms = 0.0
-        return cached
-
-    projection = model.predict(telemetry)
-    finish = projection.predicted_finish_seconds
-    hh, rem = divmod(finish, 3600)
-    mm, ss = divmod(rem, 60)
-    result = ProjectionOut(
-        runner_id=runner_id,
-        predicted_finish_time=f"{hh:02d}:{mm:02d}:{ss:02d}",
-        next_5k_pace_sec_per_km=projection.next_5k_pace_sec_per_km,
-        heat_drift_adjustment_sec=f"{projection.heat_drift_adjustment_sec:+.1f}",
-        cardiac_drift_risk=projection.cardiac_drift_risk,
-        infra_metadata=InfraMetadata(
-            served_by_region=REGION,
-            routing_policy_applied=routing_policy or telemetry.routing_policy,
-            inference_latency_ms=0.0,
-            cache_hit=False,
-            estimated_cost_usd=0.000012,
-        ),
-    )
-    cache.set(runner_id, result)
+    service.cache = cache
+    service.model = model
+    try:
+        result = service.projection(runner_id, routing_policy=routing_policy)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="no telemetry for runner") from None
+    _sync_aliases()
     return result
+
+
+@app.get("/health")
+def health() -> Dict[str, object]:
+    return {
+        "status": "ok",
+        "region": REGION,
+        "cache_backend": type(service.cache).__name__,
+        "model": type(service.model).__name__,
+    }
