@@ -1,7 +1,7 @@
 """Race replay stress scenarios from the benchmark plan (spec section 7).
 
-Each scenario is a parameter set. The runner that drives load against the API
-is not written yet; these constants define what it must simulate.
+Each scenario is a parameter set. Scale profiles (`ci` and `full`) live in
+`driver.py`; these constants define the SLA targets the runner must meet.
 """
 
 from dataclasses import dataclass
@@ -39,3 +39,28 @@ SCENARIO_C_REGIONAL_FAILOVER = Scenario(
 )
 
 ALL_SCENARIOS = [SCENARIO_A_URBAN_CANYON, SCENARIO_B_HOT_WEATHER, SCENARIO_C_REGIONAL_FAILOVER]
+
+
+SCALE_PROFILES = {
+    "ci": {
+        "runners": 24,
+        "spectators": 48,
+        "packet_interval_s": 5.0,
+        "scenario_a_race_seconds": 240.0,
+        "tunnel_burst_seconds": 180.0,
+        "scenario_b_pre_step_km": 19.4,
+        "scenario_c_race_seconds": 90.0,
+        "read_samples": 80,
+    },
+    "full": {
+        "runners": 50_000,
+        "spectators": 200_000,
+        "packet_interval_s": 5.0,
+        "scenario_a_race_seconds": 4 * 3600.0,
+        "tunnel_burst_seconds": 180.0,
+        "scenario_b_pre_step_km": 19.4,
+        "scenario_c_race_seconds": 600.0,
+        "read_samples": 2_000,
+        "full_scale_step_stride": 60,
+    },
+}

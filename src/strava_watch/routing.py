@@ -15,6 +15,7 @@ REGIONS = ("us-east-1", "eu-central-1", "ap-northeast-1")
 RACE_REGION_PREFERENCE: Dict[str, List[str]] = {
     "berlin-marathon-2026": ["eu-central-1", "us-east-1", "ap-northeast-1"],
     "tokyo-marathon-2026": ["ap-northeast-1", "us-east-1", "eu-central-1"],
+    "luxor-marathon-2026": ["eu-central-1", "us-east-1", "ap-northeast-1"],
 }
 
 

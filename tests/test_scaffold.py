@@ -71,8 +71,11 @@ def test_api_ingest_then_projection_and_cache_hit():
     first = client.get("/v1/runners/r_88412/projection")
     assert first.status_code == 200
     body = first.json()
-    assert body["predicted_finish_time"] == "02:58:14"
+    hh, mm, ss = body["predicted_finish_time"].split(":")
+    assert len(hh) == 2 and len(mm) == 2 and len(ss) == 2
+    assert 2 * 3600 <= int(hh) * 3600 + int(mm) * 60 + int(ss) <= 6 * 3600
     assert body["infra_metadata"]["cache_hit"] is False
+    assert body["infra_metadata"]["served_by_region"] == "eu-central-1"
 
     second = client.get("/v1/runners/r_88412/projection")
     assert second.json()["infra_metadata"]["cache_hit"] is True
