@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Strava Watch · Marathon desk</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121612'/%3E%3Cpath d='M7 23h18M9 23c1.6-7 3.4-11 7-11s5.4 4 7 11' stroke='%23dff25a' fill='none' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Outfit:wght@380;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #121612;
+      --elev: #1b221d;
+      --inset: #101410;
+      --line: rgba(237, 242, 230, 0.12);
+      --ink: #f4f7f0;
+      --muted: #c5d0c6;
+      --faint: #93a196;
+      --live: #dff25a;
+      --live-ink: #1c2408;
+      --up: #9fd4ff;
+      --done: #b7c0b6;
+      --heat-low: #b6f3c4;
+      --heat-mod: #ffe08a;
+      --heat-high: #ffb077;
+      --heat-ext: #ff8d7a;
+      --replay: #ffd38a;
+      --danger: #ffb0a4;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Outfit", "Segoe UI", sans-serif;
+      font-weight: 380;
+      background:
+        radial-gradient(900px 420px at 8% -10%, rgba(223, 242, 90, 0.09), transparent 55%),
+        radial-gradient(720px 380px at 100% 0%, rgba(159, 212, 255, 0.07), transparent 50%),
+        var(--bg);
+    }
+    .wrap { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 64px; }
+    header { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; margin-bottom: 22px; }
+    .eyebrow { margin: 0 0 6px; letter-spacing: 0.16em; text-transform: uppercase; font-size: 12px; color: var(--faint); }
+    h1 { margin: 0; font-family: "Newsreader", Georgia, serif; font-weight: 560; font-size: clamp(40px, 6vw, 64px); letter-spacing: -0.03em; line-height: 0.92; }
+    .lede { max-width: 62ch; margin: 12px 0 0; color: var(--muted); line-height: 1.45; }
+    .clock-card { min-width: 180px; padding: 12px 14px; border: 1px solid var(--line); background: rgba(16, 20, 16, 0.55); }
+    .clock-card b { display: block; font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 560; }
+    .clock-card span { color: var(--faint); font-size: 13px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 18px; }
+    .filters button, .actions button, .card-main {
+      font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); cursor: pointer;
+    }
+    .filters button { padding: 8px 12px; border-radius: 999px; color: var(--muted); }
+    .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+    .filters button:focus-visible, .actions button:focus-visible, .card-main:focus-visible, a:focus-visible {
+      outline: 2px solid var(--live); outline-offset: 2px;
+    }
+    .status-line { min-height: 1.2em; color: var(--faint); font-size: 13px; margin-bottom: 12px; }
+    .status-line.error { color: var(--danger); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .card { display: flex; flex-direction: column; border: 1px solid var(--line); background: rgba(27, 34, 29, 0.88); min-height: 100%; }
+    .card.is-open { border-color: rgba(223, 242, 90, 0.7); }
+    .card-main { text-align: left; padding: 14px 14px 10px; border: 0; width: 100%; }
+    .card-top, .weather-row, .detail-actions, .stat-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .card-top { justify-content: space-between; margin-bottom: 8px; }
+    .badge, .heat, .sim-badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 999px;
+      font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600;
+    }
+    .badge.live { background: var(--live); color: var(--live-ink); }
+    .badge.upcoming { background: transparent; color: var(--up); border: 1px solid rgba(159, 212, 255, 0.45); }
+    .badge.completed { color: var(--done); border: 1px solid var(--line); }
+    .badge.major { color: var(--live); border: 1px solid rgba(223, 242, 90, 0.35); background: transparent; letter-spacing: 0.06em; }
+    .pulse { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--live-ink); }
+    @media (prefers-reduced-motion: no-preference) {
+      .badge.live .pulse { animation: pulse 1.6s ease-in-out infinite; }
+    }
+    @keyframes pulse { 50% { opacity: 0.35; } }
+    .race-name { margin: 0; font-family: "Newsreader", Georgia, serif; font-size: 28px; font-weight: 560; letter-spacing: -0.03em; line-height: 1; }
+    .place, .when { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+    .when { color: var(--faint); font-variant-numeric: tabular-nums; }
+    .weather-row { margin-top: 12px; }
+    .heat { color: var(--bg); }
+    .heat.LOW { background: var(--heat-low); }
+    .heat.MODERATE { background: var(--heat-mod); }
+    .heat.HIGH { background: var(--heat-high); }
+    .heat.EXTREME { background: var(--heat-ext); }
+    .heat.offline, .muted { color: var(--faint); }
+    .card-foot { display: flex; justify-content: space-between; gap: 8px; padding: 0 14px 12px; font-size: 13px; }
+    a { color: var(--live); text-underline-offset: 3px; }
+    .detail { margin-top: 18px; border: 1px solid var(--line); background: rgba(16, 20, 16, 0.72); padding: 16px; }
+    .detail-top { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 16px; }
+    .detail h2 { margin: 0; font-family: "Newsreader", Georgia, serif; font-weight: 560; font-size: clamp(32px, 4vw, 48px); letter-spacing: -0.03em; }
+    .kicker { margin: 0 0 6px; color: var(--faint); letter-spacing: 0.14em; text-transform: uppercase; font-size: 12px; }
+    .panel { border: 1px solid var(--line); padding: 12px; background: rgba(27, 34, 29, 0.55); }
+    .stat-row { margin-top: 10px; }
+    .stat { min-width: 92px; }
+    .stat b { display: block; font-size: 22px; font-weight: 560; font-variant-numeric: tabular-nums; }
+    .stat span, .note { color: var(--faint); font-size: 12px; }
+    .note { line-height: 1.45; margin: 8px 0 0; }
+    .ruler { position: relative; height: 42px; margin: 16px 40px 0; border-bottom: 1px solid var(--line); }
+    .tick { position: absolute; top: 0; transform: translateX(-50%); text-align: center; font-size: 11px; color: var(--faint); }
+    .tick.start { transform: translateX(0); text-align: left; }
+    .tick.finish { transform: translateX(-100%); text-align: right; }
+    .tick i { display: block; width: 1px; height: 10px; margin: 0 auto 4px; background: var(--muted); }
+    .tick.start i { margin-left: 0; margin-right: auto; }
+    .tick.finish i { margin-left: auto; margin-right: 0; }
+    .tick.half { color: var(--ink); }
+    .banner { margin: 14px 0; padding: 10px 12px; border: 1px dashed rgba(255, 211, 138, 0.8); background: rgba(255, 211, 138, 0.08); color: var(--replay); }
+    .banner.live { border-style: solid; border-color: rgba(223, 242, 90, 0.5); background: rgba(223, 242, 90, 0.08); color: var(--live); }
+    .banner.none { border-style: solid; border-color: var(--line); background: transparent; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+    .actions button { padding: 10px 14px; background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 560; }
+    .actions button.secondary { background: transparent; color: var(--ink); }
+    .actions button[disabled] { opacity: 0.55; cursor: progress; }
+    .sim-badge { color: var(--replay); border: 1px solid rgba(255, 211, 138, 0.7); }
+    .table-wrap { overflow-x: auto; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; min-width: 820px; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--faint); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 560; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .who b { display: block; font-weight: 560; }
+    .who small { color: var(--faint); }
+    .tag { color: var(--replay); }
+    @media (max-width: 800px) {
+      header, .detail-top { display: block; }
+      .clock-card { margin-top: 16px; }
+      .wrap { width: min(1120px, calc(100% - 20px)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <p class="eyebrow">Strava Watch</p>
+        <h1>Marathon desk</h1>
+        <p class="lede">World Marathon Majors and top US and international races. Course weather is live from Open-Meteo. Finish times come from the ONNX pace model. A course replay is simulated — it never fills in a live field.</p>
+      </div>
+      <div class="clock-card">
+        <span>UTC</span>
+        <b id="utc-clock">—</b>
+        <span id="summary">Loading the calendar…</span>
+      </div>
+    </header>
+    <div class="filters" role="tablist" aria-label="Race filters">
+      <button type="button" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-filter="US" aria-pressed="false">US</button>
+      <button type="button" data-filter="INTL" aria-pressed="false">International</button>
+      <button type="button" data-filter="major" aria-pressed="false">World Majors</button>
+    </div>
+    <p id="status" class="status-line" role="status"></p>
+    <div id="grid" class="grid"></div>
+    <section id="detail" class="detail" hidden></section>
+  </div>
+  <script>
+    const state = { races: [], filter: "all", openId: null, detail: null };
+
+    function el(tag, attrs, children) {
+      const node = document.createElement(tag);
+      for (const [key, value] of Object.entries(attrs || {})) {
+        if (key === "class") node.className = value;
+        else if (value !== false && value != null) node.setAttribute(key, value);
+      }
+      for (const child of children || []) node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+      return node;
+    }
+
+    function formatDuration(ms) {
+      const total = Math.max(0, Math.floor(ms / 1000));
+      const days = Math.floor(total / 86400);
+      const hours = Math.floor((total % 86400) / 3600);
+      const minutes = Math.floor((total % 3600) / 60);
+      const seconds = total % 60;
+      if (days > 0) return days + "d " + hours + "h " + minutes + "m";
+      if (hours > 0) return hours + "h " + String(minutes).padStart(2, "0") + "m " + String(seconds).padStart(2, "0") + "s";
+      return minutes + "m " + String(seconds).padStart(2, "0") + "s";
+    }
+
+    function clockLabel(race) {
+      const now = Date.now();
+      const start = Date.parse(race.start_time_utc);
+      const end = Date.parse(race.live_until_utc);
+      if (now < start) return formatDuration(start - now);
+      if (now < end) return "On course " + formatDuration(now - start);
+      return "Finished";
+    }
+
+    function whenLabel(race) {
+      const dt = new Date(race.start_time_utc);
+      const date = new Intl.DateTimeFormat("en-GB", {
+        weekday: "short", day: "numeric", month: "short", year: "numeric",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: race.timezone
+      }).format(dt);
+      return date + " · " + race.timezone;
+    }
+
+    function paceLabel(seconds) {
+      const whole = Number(seconds) || 0;
+      const minutes = Math.floor(whole / 60);
+      const secs = whole % 60;
+      return minutes + ":" + String(secs).padStart(2, "0") + "/km";
+    }
+
+    function heatNode(weather) {
+      if (!weather || !weather.available || weather.heat_risk == null) {
+        return el("span", { class: "heat offline" }, ["Weather offline"]);
+      }
+      const stale = weather.stale ? " cached" : "";
+      return el("span", { class: "heat " + weather.heat_risk }, ["WBGT " + Number(weather.wbgt_c).toFixed(1) + "° " + weather.heat_risk + stale]);
+    }
+
+    function weatherBits(weather) {
+      if (!weather || !weather.available) return "Weather offline";
+      const temp = Number(weather.temperature_c).toFixed(1) + "°C";
+      const rh = Math.round(Number(weather.relative_humidity_pct)) + "% RH";
+      return temp + " · " + rh;
+    }
+
+    function visibleRaces() {
+      return state.races.filter((race) => {
+        if (state.filter === "US" || state.filter === "INTL") return race.region === state.filter;
+        if (state.filter === "major") return race.is_major;
+        return true;
+      });
+    }
+
+    function setStatus(message, isError) {
+      const node = document.getElementById("status");
+      node.textContent = message || "";
+      node.className = "status-line" + (isError ? " error" : "");
+    }
+
+    function errorText(payload, status) {
+      const detail = payload && payload.detail;
+      if (typeof detail === "string") return detail;
+      if (Array.isArray(detail)) return detail.map((item) => item.msg || "invalid request").join("; ");
+      return "Request failed (" + status + ")";
+    }
+
+    async function request(url, options) {
+      const response = await fetch(url, options);
+      let payload = null;
+      try { payload = await response.json(); } catch (_err) { payload = null; }
+      if (!response.ok) throw new Error(errorText(payload, response.status));
+      return payload;
+    }
+
+    function renderCards() {
+      const grid = document.getElementById("grid");
+      grid.replaceChildren();
+      const races = visibleRaces();
+      if (!races.length) {
+        grid.append(el("p", { class: "note" }, ["No races in this view."]));
+        return;
+      }
+      for (const race of races) {
+        const button = el("button", { class: "card-main", type: "button" }, [
+          el("div", { class: "card-top" }, [
+            el("span", { class: "badge " + race.status }, race.status === "live"
+              ? [el("i", { class: "pulse" }), "Live"]
+              : [race.status === "upcoming" ? "Upcoming" : "Completed"]),
+            race.is_major ? el("span", { class: "badge major" }, ["Major"]) : el("span", { class: "when" }, [race.region === "US" ? "US" : "International"])
+          ]),
+          el("h2", { class: "race-name" }, [race.name]),
+          el("p", { class: "place" }, [race.city + ", " + race.country]),
+          el("p", { class: "when", "data-clock": race.id }, [clockLabel(race) + " · " + whenLabel(race)]),
+          el("div", { class: "weather-row" }, [el("span", {}, [weatherBits(race.weather)]), heatNode(race.weather)])
+        ]);
+        button.addEventListener("click", () => openRace(race.id));
+        const card = el("article", { class: "card" + (state.openId === race.id ? " is-open" : ""), id: "race-" + race.id }, [
+          button,
+          el("div", { class: "card-foot" }, [
+            el("a", { href: race.official_url, target: "_blank", rel: "noopener noreferrer" }, ["Official site"]),
+            el("span", { class: "when" }, [race.timing_provider])
+          ])
+        ]);
+        grid.append(card);
+      }
+    }
+
+    function checkpointRuler(course) {
+      const ruler = el("div", { class: "ruler" });
+      const marks = [0].concat(course.checkpoints_km || []);
+      for (const km of marks) {
+        const half = Math.abs(km - 21.0975) < 0.01;
+        const finish = Math.abs(km - course.distance_km) < 0.01;
+        // The half mark sits on top of 20 km; keep the labeled half only.
+        if (!half && Math.abs(km - 21.0975) < 1.6) continue;
+        const label = km === 0 ? "Start" : (half ? "Half" : (finish ? "Finish" : ""));
+        const tickClass = "tick" + (half ? " half" : "") + (km === 0 ? " start" : "") + (finish ? " finish" : "");
+        const tick = el("div", { class: tickClass }, [el("i"), label]);
+        tick.style.left = (km / course.distance_km * 100) + "%";
+        ruler.append(tick);
+      }
+      return ruler;
+    }
+
+    function leaderboardTable(rows) {
+      const table = el("table", {}, [
+        el("thead", {}, [el("tr", {}, [
+          el("th", {}, ["Runner"]),
+          el("th", { class: "num" }, ["At"]),
+          el("th", { class: "num" }, ["Clock"]),
+          el("th", { class: "num" }, ["Projected finish"]),
+          el("th", { class: "num" }, ["Next 5K"]),
+          el("th", { class: "num" }, ["Heat adjustment"]),
+          el("th", {}, ["Cardiac drift"]),
+          el("th", { class: "num" }, ["Cache"]),
+          el("th", { class: "num" }, ["Inference"])
+        ])])
+      ]);
+      const body = el("tbody");
+      for (const row of rows) {
+        const who = el("div", { class: "who" }, [
+          el("b", {}, [row.name]),
+          el("small", {}, [
+            row.bib + " · " + row.category +
+            (row.simulated ? " · simulated" : "") +
+            (row.heart_rate_estimated ? " · HR estimated " + row.heart_rate_bpm : " · HR " + row.heart_rate_bpm) +
+            " · " + row.served_by_region
+          ])
+        ]);
+        body.append(el("tr", {}, [
+          el("td", {}, [who]),
+          el("td", { class: "num" }, [Number(row.distance_km).toFixed(2) + " km"]),
+          el("td", { class: "num" }, [row.elapsed_time]),
+          el("td", { class: "num" }, [row.predicted_finish_time]),
+          el("td", { class: "num" }, [paceLabel(row.next_5k_pace_sec_per_km) + " · " + row.next_5k_pace_sec_per_km + "s"]),
+          el("td", { class: "num" }, [row.heat_drift_adjustment_sec]),
+          el("td", {}, [row.cardiac_drift_risk]),
+          el("td", { class: "num" }, [row.cache_hit ? "hit" : "miss"]),
+          el("td", { class: "num" }, [Number(row.inference_latency_ms).toFixed(1) + " ms"])
+        ]));
+      }
+      table.append(body);
+      return el("div", { class: "table-wrap" }, [table]);
+    }
+
+    function renderDetail() {
+      const root = document.getElementById("detail");
+      const detail = state.detail;
+      if (!detail || !detail.race) {
+        root.hidden = true;
+        root.replaceChildren();
+        return;
+      }
+      const race = detail.race;
+      const weather = detail.weather || {};
+      const mode = detail.mode || detail.data_mode || "none";
+      const bannerClass = mode === "replay" ? "banner" : (mode === "live" ? "banner live" : "banner none");
+      const bannerText = detail.leaderboard_note || detail.label || "";
+      const rows = detail.leaderboard || detail.runners || [];
+      const weatherPanel = el("div", { class: "panel" }, [
+        el("p", { class: "kicker" }, ["Current start-line weather"]),
+        el("div", { class: "stat-row" }, [
+          el("div", { class: "stat" }, [el("b", {}, [weather.available ? Number(weather.temperature_c).toFixed(1) + "°" : "—"]), el("span", {}, ["Temperature"])]),
+          el("div", { class: "stat" }, [el("b", {}, [weather.available ? Math.round(weather.relative_humidity_pct) + "%" : "—"]), el("span", {}, ["Humidity"])]),
+          el("div", { class: "stat" }, [el("b", {}, [weather.available ? Number(weather.wind_speed_m_s).toFixed(1) : "—"]), el("span", {}, ["Wind m/s"])]),
+          el("div", { class: "stat" }, [el("b", {}, [weather.available ? Number(weather.precipitation_mm).toFixed(1) : "—"]), el("span", {}, ["Precip mm"])])
+        ]),
+        el("div", { class: "weather-row" }, [heatNode(weather)]),
+        el("p", { class: "note" }, [weather.available
+          ? ("Wet bulb " + weather.wet_bulb_c + "° · globe " + weather.globe_c + "° · " + (weather.pace_impact_note || "") + (weather.stale ? " Cached reading." : "") + (detail.wbgt_assumed ? " WBGT baseline is assumed." : "") + " Current reading at the start line.")
+          : ((weather.detail || "Open-Meteo is unavailable.") + " Current reading at the start line.")])
+      ]);
+      const course = detail.course || { distance_km: 42.195, elevation_gain_m: race.elevation_gain_m, checkpoints_km: race.checkpoints_km, profile_note: "" };
+      const coursePanel = el("div", { class: "panel" }, [
+        el("p", { class: "kicker" }, ["Course checkpoints"]),
+        checkpointRuler(course),
+        el("p", { class: "note" }, [
+          "Elevation gain " + course.elevation_gain_m + " m · " + course.profile_note
+        ])
+      ]);
+      const replayBtn = el("button", { type: "button", id: "replay-btn" }, ["Run Course Replay"]);
+      const syncBtn = el("button", { type: "button", id: "sync-btn", class: "secondary" }, ["Refresh Weather / Sync"]);
+      replayBtn.addEventListener("click", () => runReplay());
+      syncBtn.addEventListener("click", () => runSync());
+      const board = rows.length ? leaderboardTable(rows) : el("p", { class: "note" }, ["Leaderboard is empty."]);
+      root.hidden = false;
+      root.replaceChildren(
+        el("p", { class: "kicker" }, [race.city + ", " + race.country]),
+        el("h2", {}, [race.name]),
+        el("p", { class: "when", "data-clock": race.id }, [clockLabel(race) + " · " + whenLabel(race)]),
+        el("p", {}, [
+          el("a", { href: race.official_url, target: "_blank", rel: "noopener noreferrer" }, ["Official site"]),
+          " · timing " + race.timing_provider
+        ]),
+        el("div", { class: "detail-top" }, [weatherPanel, coursePanel]),
+        el("div", { class: "actions" }, [
+          replayBtn,
+          el("span", { class: "sim-badge" }, ["Simulated Replay + Live Weather"]),
+          syncBtn
+        ]),
+        el("div", { class: bannerClass, id: "mode-banner" }, [bannerText]),
+        el("h3", { class: "kicker" }, ["ONNX projections"]),
+        el("p", { class: "note" }, ["Runners are in race order. The clock is the split. Projected finish is the ONNX estimate from distance, heart rate, elevation, and WBGT. This model is calibrated around a mid-pack effort, so elite splits still project near three hours."]),
+        board
+      );
+    }
+
+    function tick() {
+      const clock = document.getElementById("utc-clock");
+      clock.textContent = new Date().toISOString().slice(11, 19);
+      for (const node of document.querySelectorAll("[data-clock]")) {
+        const race = state.races.find((item) => item.id === node.getAttribute("data-clock"))
+          || (state.detail && state.detail.race && state.detail.race.id === node.getAttribute("data-clock") ? state.detail.race : null);
+        if (!race) continue;
+        const prefix = node.closest(".detail") ? clockLabel(race) + " · " + whenLabel(race) : clockLabel(race) + " · " + whenLabel(race);
+        node.textContent = prefix;
+      }
+    }
+
+    async function loadList() {
+      try {
+        const payload = await request("/v1/marathons");
+        state.races = payload.races || [];
+        const live = state.races.filter((race) => race.status === "live").length;
+        document.getElementById("summary").textContent = state.races.length + " races · " + live + " live";
+        renderCards();
+        setStatus("");
+      } catch (err) {
+        setStatus(err.message || "Could not load the calendar.", true);
+      }
+    }
+
+    async function openRace(id) {
+      state.openId = id;
+      renderCards();
+      setStatus("Opening " + id + "…");
+      try {
+        state.detail = await request("/v1/marathons/" + encodeURIComponent(id));
+        renderDetail();
+        setStatus("");
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document.getElementById("detail").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+      } catch (err) {
+        setStatus(err.message || "Could not open that race.", true);
+      }
+    }
+
+    function busy(on) {
+      for (const id of ["replay-btn", "sync-btn"]) {
+        const button = document.getElementById(id);
+        if (button) button.disabled = on;
+      }
+    }
+
+    async function runReplay() {
+      if (!state.detail || !state.detail.race) return;
+      busy(true);
+      setStatus("Running course replay…");
+      try {
+        const payload = await request("/v1/marathons/" + encodeURIComponent(state.detail.race.id) + "/replay", { method: "POST" });
+        state.detail = Object.assign({}, state.detail, {
+          weather: payload.weather,
+          data_mode: payload.data_mode,
+          mode: payload.mode,
+          label: payload.label,
+          leaderboard_note: payload.leaderboard_note,
+          leaderboard: payload.runners,
+          wbgt_celsius_used: payload.wbgt_celsius_used,
+          wbgt_assumed: payload.wbgt_assumed
+        });
+        renderDetail();
+        setStatus("Course replay ready. Runners are simulated.");
+      } catch (err) {
+        setStatus(err.message || "Replay failed.", true);
+      } finally {
+        busy(false);
+      }
+    }
+
+    async function runSync() {
+      if (!state.detail || !state.detail.race) return;
+      busy(true);
+      setStatus("Refreshing weather…");
+      try {
+        const payload = await request("/v1/marathons/" + encodeURIComponent(state.detail.race.id) + "/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}"
+        });
+        state.detail = Object.assign({}, state.detail, {
+          weather: payload.weather,
+          data_mode: payload.data_mode,
+          mode: payload.data_mode,
+          label: payload.data_mode === "replay" ? "Simulated Replay + Live Weather" : "",
+          leaderboard_note: payload.leaderboard_note,
+          leaderboard: payload.leaderboard,
+          wbgt_celsius_used: payload.wbgt_celsius_used,
+          wbgt_assumed: payload.wbgt_assumed
+        });
+        const card = state.races.find((race) => race.id === state.detail.race.id);
+        if (card) card.weather = payload.weather;
+        renderCards();
+        renderDetail();
+        const reason = payload.timing && payload.timing.reason ? payload.timing.reason : "Weather refreshed.";
+        setStatus(reason);
+      } catch (err) {
+        setStatus(err.message || "Sync failed.", true);
+      } finally {
+        busy(false);
+      }
+    }
+
+    for (const button of document.querySelectorAll(".filters button")) {
+      button.addEventListener("click", () => {
+        state.filter = button.getAttribute("data-filter");
+        for (const peer of document.querySelectorAll(".filters button")) {
+          peer.setAttribute("aria-pressed", peer === button ? "true" : "false");
+        }
+        renderCards();
+      });
+    }
+
+    tick();
+    setInterval(tick, 1000);
+    loadList();
+    setInterval(loadList, 60000);
+  </script>
+</body>
+</html>

@@ -12,10 +12,12 @@ from .config import served_region_override
 from .drift import DriftMonitor
 from .model import PaceModel, load_default_model
 from .routing import healthy_regions, pick_region, reset_region_health, set_region_health
+from .marathons.routes import router as marathon_router
 from .schemas import InfraMetadata, ProjectionOut, TelemetryIn
 from .watermark import WatermarkBuffer
 
 app = FastAPI(title="strava_watch projection API")
+app.include_router(marathon_router)
 
 # In-process state. Redis is used when REDIS_URL is configured.
 cache: CacheBackend = build_cache()
@@ -37,6 +39,9 @@ def reset_state() -> None:
         cache.clear()
     else:
         cache = ProjectionCache()
+    from .marathons.service import reset_marathon_state
+
+    reset_marathon_state()
 
 
 def _apply_recalibration(projection, race_id: str):
